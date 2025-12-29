@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TITAN v5.1 | Industry Grade Cinema</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #050505; color: #ffffff; }
+        .glass { background: rgba(15, 15, 15, 0.8); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .hero-gradient { background: linear-gradient(0deg, #050505 0%, rgba(5,5,5,0.4) 100%); }
+        .movie-card:hover .play-overlay { opacity: 1; transform: translateY(0); }
+        .skeleton { background: linear-gradient(90deg, #111 25%, #222 50%, #111 75%); background-size: 200% 100%; animation: skeleton 1.5s infinite; }
+        @keyframes skeleton { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        
+        /* Smooth transition for player */
+        #player-modal { transition: opacity 0.3s ease; }
+    </style>
+</head>
+<body class="overflow-x-hidden custom-scrollbar">
+
+    <!-- TOP NAVIGATION -->
+    <nav class="fixed top-0 w-full z-[100] glass px-6 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-10">
+            <button onclick="showSection('home')" class="text-2xl font-black text-red-600 tracking-tighter flex items-center gap-2 uppercase">
+                <i data-lucide="zap" class="fill-current"></i> TITAN<span class="text-white">PRO</span>
+            </button>
+            <div class="hidden md:flex gap-8 text-xs font-bold uppercase tracking-widest text-gray-400">
+                <button onclick="showSection('movie')" class="hover:text-white transition" id="btn-movie">Movies</button>
+                <button onclick="showSection('series')" class="hover:text-white transition" id="btn-series">TV Series</button>
+                <button onclick="showSection('library')" class="hover:text-white transition" id="btn-library">Watchlist</button>
+            </div>
+        </div>
+
+        <div class="relative w-full max-w-md hidden sm:block">
+            <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"></i>
+            <input type="text" id="search-input" 
+                class="w-full bg-zinc-900 border border-zinc-800 rounded-xl py-2.5 pl-12 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-red-600 transition"
+                placeholder="Search movies or shows..." oninput="handleSearch(this.value)">
+        </div>
+    </nav>
+
+    <!-- CONTENT -->
+    <main class="pt-24 pb-20">
+        <!-- Hero Spotlight -->
+        <section id="hero-wrap" class="px-6 md:px-12 mb-12 hidden">
+            <div id="hero" class="relative h-[65vh] rounded-3xl overflow-hidden bg-zinc-900 shadow-2xl">
+                <img id="hero-img" src="" class="absolute inset-0 w-full h-full object-cover">
+                <div class="absolute inset-0 hero-gradient"></div>
+                <div class="absolute bottom-0 left-0 p-10 md:p-16 max-w-2xl">
+                    <div class="flex items-center gap-2 mb-4">
+                        <span class="bg-red-600 text-[10px] font-bold px-3 py-1 rounded-full uppercase">Trending</span>
+                        <span id="hero-year" class="text-xs font-bold text-gray-400">2025</span>
+                    </div>
+                    <h1 id="hero-title" class="text-5xl md:text-7xl font-black mb-4 leading-none tracking-tighter">...</h1>
+                    <p id="hero-desc" class="text-gray-300 text-sm md:text-base mb-8 line-clamp-3 leading-relaxed">...</p>
+                    <div class="flex gap-4">
+                        <button id="hero-play-btn" class="bg-white text-black px-10 py-4 rounded-2xl font-bold flex items-center gap-3 hover:bg-gray-200 transition scale-100 active:scale-95 shadow-lg">
+                            <i data-lucide="play" class="fill-current w-5 h-5"></i> Watch Now
+                        </button>
+                        <button onclick="toggleWatchlistFromHero()" class="bg-zinc-800/80 backdrop-blur text-white px-6 py-4 rounded-2xl font-bold flex items-center gap-3 hover:bg-zinc-700 transition">
+                            <i data-lucide="plus" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Grid Section -->
+        <div class="px-6 md:px-12">
+            <div class="flex items-center justify-between mb-8">
+                <h2 id="view-title" class="text-2xl font-extrabold tracking-tight">Featured Content</h2>
+                <div class="flex gap-2">
+                    <button onclick="refreshCatalog()" class="p-2 hover:bg-zinc-800 rounded-lg transition text-gray-400">
+                        <i data-lucide="rotate-cw" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            <div id="grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-8">
+                <!-- Skeleton cards -->
+            </div>
+        </div>
+    </main>
+
+    <!-- PLAYER OVERLAY -->
+    <div id="player-modal" class="fixed inset-0 bg-black z-[200] hidden flex flex-col">
+        <div class="glass flex items-center justify-between p-4">
+            <div class="flex items-center gap-4">
+                <button onclick="closePlayer()" class="flex items-center gap-2 font-bold text-sm hover:text-red-500 transition px-3 py-2 bg-zinc-900 rounded-lg">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i> BACK
+                </button>
+                <button onclick="updateSource()" class="p-2 hover:bg-zinc-800 rounded-lg transition text-gray-400" title="Fix Playback">
+                    <i data-lucide="refresh-ccw" class="w-4 h-4"></i>
+                </button>
+            </div>
+            
+            <div class="text-center flex-1 mx-4">
+                <h3 id="p-title" class="font-black text-sm uppercase truncate max-w-xs md:max-w-md">Title</h3>
+                <p id="p-meta" class="text-[10px] text-red-500 font-bold uppercase tracking-widest mt-0.5">Initializing Stream...</p>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div id="tv-controls" class="hidden flex gap-2">
+                    <select id="s-select" class="bg-zinc-900 border border-zinc-700 text-[10px] font-bold p-1.5 rounded outline-none focus:border-red-600" onchange="fetchEpisodes()"></select>
+                    <select id="e-select" class="bg-zinc-900 border border-zinc-700 text-[10px] font-bold p-1.5 rounded outline-none focus:border-red-600" onchange="updateSource()"></select>
+                </div>
+                <select id="server-select" class="bg-red-600 text-[10px] font-bold p-1.5 rounded text-white cursor-pointer" onchange="updateSource()">
+                    <option value="vidlink">VIDLINK (PRIMARY)</option>
+                    <option value="vidsrc_cc">VIDSRC.CC (NEW)</option>
+                    <option value="vidsrc_to">VIDSRC.TO (STABLE)</option>
+                    <option value="embedsu">EMBED.SU (FAST)</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="flex-1 relative bg-black">
+            <!-- Referrer Policy 'no-referrer' is the "Fix Forever" magic -->
+            <iframe id="p-frame" 
+                class="w-full h-full" 
+                allowfullscreen 
+                sandbox="allow-forms allow-pointer-lock allow-same-origin allow-scripts allow-top-navigation"
+                referrerpolicy="no-referrer"
+                src="">
+            </iframe>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "https://v3-cinemeta.strem.io";
+        let state = { 
+            view: 'home', 
+            type: 'movie', 
+            watchlist: JSON.parse(localStorage.getItem('titan_watchlist') || '[]'),
+            heroItem: null 
+        };
+
+        window.onload = () => { lucide.createIcons(); showSection('home'); };
+
+        function showSection(view) {
+            state.view = view;
+            const title = document.getElementById('view-title');
+            const hero = document.getElementById('hero-wrap');
+            
+            // UI Cleanup
+            document.querySelectorAll('nav button').forEach(n => n.classList.remove('text-white'));
+            hero.classList.add('hidden');
+
+            if(view === 'home') {
+                title.innerText = "Trending Movies";
+                loadCatalog('movie', 'top');
+                loadHero();
+            } else if(view === 'movie') {
+                title.innerText = "Popular Movies";
+                loadCatalog('movie', 'top');
+                document.getElementById('btn-movie').classList.add('text-white');
+            } else if(view === 'series') {
+                title.innerText = "Trending Series";
+                loadCatalog('series', 'top');
+                document.getElementById('btn-series').classList.add('text-white');
+            } else if(view === 'library') {
+                title.innerText = "My Watchlist";
+                document.getElementById('btn-library').classList.add('text-white');
+                renderGrid(state.watchlist);
+            }
+        }
+
+        async function loadHero() {
+            try {
+                const res = await fetch(`${API_BASE}/catalog/movie/top.json`);
+                const data = await res.json();
+                const item = data.metas[Math.floor(Math.random() * 5)];
+                state.heroItem = item;
+                
+                document.getElementById('hero-img').src = item.background || item.poster;
+                document.getElementById('hero-title').innerText = item.name;
+                document.getElementById('hero-year').innerText = item.year || '2025';
+                document.getElementById('hero-desc').innerText = item.description || "Stream the latest cinematic experience right now on TITAN.";
+                document.getElementById('hero-play-btn').onclick = () => openPlayer(item.imdb_id || item.id, item.type, item.name);
+                document.getElementById('hero-wrap').classList.remove('hidden');
+            } catch(e) { console.error("Hero load error:", e); }
+        }
+
+        async function loadCatalog(type, cat) {
+            renderSkeletons();
+            try {
+                const res = await fetch(`${API_BASE}/catalog/${type}/${cat}.json`);
+                const data = await res.json();
+                renderGrid(data.metas);
+            } catch(e) { console.error("Catalog load error:", e); }
+        }
+
+        function refreshCatalog() {
+            loadCatalog(state.type, 'top');
+        }
+
+        function renderSkeletons() {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = Array(12).fill('<div class="aspect-[2/3] rounded-2xl skeleton"></div>').join('');
+        }
+
+        function renderGrid(items) {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            if(!items || !items.length) { grid.innerHTML = '<div class="col-span-full py-20 text-center opacity-50">Nothing found in this section.</div>'; return; }
+            
+            items.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "movie-card group cursor-pointer relative";
+                card.onclick = () => openPlayer(item.imdb_id || item.id, item.type, item.name);
+                card.innerHTML = `
+                    <div class="aspect-[2/3] rounded-2xl overflow-hidden bg-zinc-900 border border-zinc-800 group-hover:border-red-600 transition-all duration-300">
+                        <img src="${item.poster}" class="w-full h-full object-cover group-hover:scale-110 transition duration-700" loading="lazy" onerror="this.src='https://via.placeholder.com/300x450/1a1a1a/ffffff?text=No+Poster'">
+                        <div class="play-overlay absolute inset-0 bg-black/70 flex flex-col items-center justify-center opacity-0 translate-y-4 transition-all duration-300">
+                            <div class="w-14 h-14 bg-red-600 rounded-full flex items-center justify-center shadow-2xl mb-2"><i data-lucide="play" class="fill-current w-6 h-6"></i></div>
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-white">Play Now</span>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <h4 class="font-bold text-sm truncate group-hover:text-red-500 transition">${item.name}</h4>
+                        <div class="flex items-center justify-between mt-1">
+                            <p class="text-[10px] text-gray-500 font-bold uppercase">${item.year || 'HD'}</p>
+                            <span class="text-[10px] bg-zinc-800 px-1.5 py-0.5 rounded text-yellow-500 font-bold">${item.imdbRating || '8.0'}</span>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        let searchTimer;
+        function handleSearch(q) {
+            clearTimeout(searchTimer);
+            if(!q || q.length < 2) { if(!q) showSection('home'); return; }
+            searchTimer = setTimeout(async () => {
+                renderSkeletons();
+                try {
+                    const [m, s] = await Promise.all([
+                        fetch(`${API_BASE}/catalog/movie/top/search=${encodeURIComponent(q)}.json`).then(r => r.json()),
+                        fetch(`${API_BASE}/catalog/series/top/search=${encodeURIComponent(q)}.json`).then(r => r.json()).catch(() => ({metas:[]}))
+                    ]);
+                    renderGrid([...(m.metas || []), ...(s.metas || [])]);
+                } catch(e) { console.error("Search error:", e); }
+            }, 500);
+        }
+
+        async function openPlayer(id, type, name) {
+            state.activeId = id; state.activeType = type;
+            document.getElementById('p-title').innerText = name;
+            document.getElementById('player-modal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+
+            if(type === 'series') {
+                document.getElementById('tv-controls').classList.remove('hidden');
+                document.getElementById('p-meta').innerText = 'Detecting Seasons...';
+                await loadSeriesMetadata(id);
+            } else {
+                document.getElementById('tv-controls').classList.add('hidden');
+                document.getElementById('p-meta').innerText = 'Movie Mode • HD';
+                updateSource();
+            }
+        }
+
+        async function loadSeriesMetadata(id) {
+            try {
+                const res = await fetch(`${API_BASE}/meta/series/${id}.json`);
+                const data = await res.json();
+                state.meta = data.meta;
+                const sSel = document.getElementById('s-select');
+                sSel.innerHTML = '';
+                const seasons = [...new Set(data.meta.videos.map(v => v.season))].sort((a,b)=>a-b);
+                seasons.forEach(s => {
+                    if(s === 0 && seasons.length > 1) return;
+                    sSel.innerHTML += `<option value="${s}">SEASON ${s}</option>`;
+                });
+                fetchEpisodes();
+            } catch(e) { 
+                document.getElementById('p-meta').innerText = 'Metadata Error';
+                console.error("Metadata load error:", e); 
+            }
+        }
+
+        function fetchEpisodes() {
+            const s = parseInt(document.getElementById('s-select').value);
+            const eSel = document.getElementById('e-select');
+            eSel.innerHTML = '';
+            const eps = state.meta.videos.filter(v => v.season === s).sort((a,b)=>a.episode-b.episode);
+            eps.forEach(ev => eSel.innerHTML += `<option value="${ev.episode}">EP ${ev.episode}: ${ev.title || 'Episode ' + ev.episode}</option>`);
+            updateSource();
+        }
+
+        function updateSource() {
+            const server = document.getElementById('server-select').value;
+            const s = document.getElementById('s-select').value;
+            const e = document.getElementById('e-select').value;
+            const frame = document.getElementById('p-frame');
+            let url = "";
+
+            // The "Forever Fix" is using these specific URL patterns with no-referrer
+            if(state.activeType === 'movie') {
+                if(server === 'vidlink') url = `https://vidlink.pro/movie/${state.activeId}`;
+                if(server === 'vidsrc_cc') url = `https://vidsrc.cc/v2/embed/movie/${state.activeId}`;
+                if(server === 'vidsrc_to') url = `https://vidsrc.to/embed/movie/${state.activeId}`;
+                if(server === 'embedsu') url = `https://embed.su/embed/movie/${state.activeId}`;
+            } else {
+                document.getElementById('p-meta').innerText = `Season ${s} • Episode ${e}`;
+                if(server === 'vidlink') url = `https://vidlink.pro/tv/${state.activeId}/${s}/${e}`;
+                if(server === 'vidsrc_cc') url = `https://vidsrc.cc/v2/embed/tv/${state.activeId}/${s}/${e}`;
+                if(server === 'vidsrc_to') url = `https://vidsrc.to/embed/tv/${state.activeId}/${s}/${e}`;
+                if(server === 'embedsu') url = `https://embed.su/embed/tv/${state.activeId}/${s}/${e}`;
+            }
+            
+            frame.src = url;
+        }
+
+        function closePlayer() {
+            document.getElementById('player-modal').classList.add('hidden');
+            document.getElementById('p-frame').src = '';
+            document.body.style.overflow = 'auto';
+        }
+
+        function toggleWatchlistFromHero() {
+            if(!state.heroItem) return;
+            const item = state.heroItem;
+            const idx = state.watchlist.findIndex(i => (i.imdb_id || i.id) === (item.imdb_id || item.id));
+            if(idx > -1) state.watchlist.splice(idx, 1);
+            else state.watchlist.unshift(item);
+            localStorage.setItem('titan_watchlist', JSON.stringify(state.watchlist));
+            alert(idx > -1 ? 'Removed from watchlist' : 'Added to watchlist');
+        }
+    </script>
+</body>
+</html>
